@@ -1,0 +1,26 @@
+{
+  "name": "agentes-ia",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bucle": "tsx src/01-bucle-manual.ts",
+    "runner": "tsx src/02-tool-runner.ts",
+    "mcp": "tsx src/03-servidor-mcp.ts",
+    "rag": "tsx src/04-rag.ts",
+    "multi": "tsx src/05-multi-agente.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
