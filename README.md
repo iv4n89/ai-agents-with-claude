@@ -1,25 +1,46 @@
-# Agentes de IA con la API de Claude
+# AI Agents with Claude
+
+Building agentic applications on the Claude API with the official TypeScript SDK (`@anthropic-ai/sdk`): a hand-written agent loop, the SDK tool runner, a Model Context Protocol (MCP) server and client, agentic RAG, and multi-agent orchestration.
 
 ```bash
-npm install
-npm test                    # tests sin red: la API se simula con un cliente guionizado
-export ANTHROPIC_API_KEY=…  # o `ant auth login`
-npm run bucle               # cada ejemplo admite una pregunta como argumento
+npm ci
+npm test                    # offline: the API is replaced by a scripted fake client
+export ANTHROPIC_API_KEY=…  # or `ant auth login`
+npm run bucle               # every example accepts a prompt as CLI arguments
 ```
 
-| Ejemplo | Qué enseña |
-|---|---|
-| `01-bucle-manual.ts` | El bucle agéntico escrito a mano: `stop_reason` (`tool_use`, `pause_turn`, `max_tokens`, `refusal`), herramientas en paralelo con todos los `tool_result` en un único mensaje, errores devueltos al modelo con `is_error`, validación del input con Zod |
-| `02-tool-runner.ts` | Lo mismo con `client.beta.messages.toolRunner()` y `betaZodTool`, con streaming y `eager_input_streaming` |
-| `03-servidor-mcp.ts` / `03-cliente-mcp.ts` | Servidor MCP con herramientas (con anotaciones read-only/destructive), recursos con plantilla (`nota://{id}`) y prompts; cliente que conecta sus herramientas a Claude con `mcpTools` |
-| `04-rag.ts` | RAG agéntico: el modelo decide cuándo buscar, puede reformular y debe citar los fragmentos (`[doc#n]`). Retriever BM25 propio para no depender de servicios externos |
-| `05-multi-agente.ts` | Orquestador → workers → sintetizador: plan con salida estructurada (Zod), workers en paralelo con un modelo más barato y concurrencia limitada, tolerancia a fallos parciales |
+## Examples
 
-## Decisiones
+| Script | File | What it shows |
+|---|---|---|
+| `npm run bucle` | `src/01-bucle-manual.ts` | The agent loop written by hand: handling `stop_reason` (`tool_use`, `pause_turn`, `max_tokens`, `refusal`), running tool calls in parallel and returning every `tool_result` in a single user message, reporting tool failures back to the model with `is_error`, validating tool input with Zod |
+| `npm run runner` | `src/02-tool-runner.ts` | The same tools with `client.beta.messages.toolRunner()` and `betaZodTool`, streaming, `eager_input_streaming` |
+| `npm run mcp` | `src/03-servidor-mcp.ts`, `src/03-cliente-mcp.ts` | An MCP server exposing tools (with read-only/destructive annotations), a templated resource (`nota://{id}`) and a prompt, plus a client that hands those tools to Claude via `mcpTools` |
+| `npm run rag` | `src/04-rag.ts`, `src/bm25.ts` | Agentic RAG: the model decides when and what to search, can rephrase queries, and must cite chunks as `[doc#n]`. Uses a small in-memory BM25 retriever, so no external services are needed |
+| `npm run multi` | `src/05-multi-agente.ts` | Orchestrator → workers → synthesizer: a plan with structured output (Zod), parallel workers on a cheaper model with bounded concurrency, tolerance to partial failures |
 
-- **Modelos**: `claude-opus-5-5` para razonar y orquestar, y `claude-haiku-5-5` para los workers.
-- **Thinking y esfuerzo**: en Opus 5.5 el thinking adaptativo siempre está activo. La profundidad se controla con `output_config.effort`. Su valor por defecto es `medium` y aquí se fija explícitamente en cada llamada.
-- **Fallback ante rechazos**: las llamadas al modelo principal incluyen `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`). Si el modelo rechaza la petición por política, la API la reintenta en otro modelo. Si aun así termina en `refusal`, se lanza `RechazoError`.
-- **Herramientas `strict`**: el input que genera el modelo siempre valida contra el JSON Schema, y además se vuelve a validar con Zod antes de ejecutar.
-- **Inyección del cliente**: el bucle recibe una función `crear(params)` en lugar del SDK entero. Así los tests pueden simular respuestas y comprobar exactamente qué se envía a la API.
-- **Alojamiento del bucle**: en estos ejemplos lo aloja uno mismo, porque el objetivo es aprender cómo funciona por dentro. Para un agente en producción también existe *Claude Managed Agents* (beta). Ahí Anthropic ejecuta el bucle y el sandbox de herramientas.
+The MCP server also works with any MCP client, for example:
+
+```bash
+claude mcp add notas -- npx tsx src/03-servidor-mcp.ts
+```
+
+## Design notes
+
+- **Models.** `claude-opus-5-5` handles reasoning and orchestration. `claude-haiku-5-5` runs the multi-agent workers.
+- **Thinking and effort.** Adaptive thinking is always on for Opus 5.5. Depth is controlled with `output_config.effort`, which defaults to `medium` and is set explicitly on every call.
+- **Refusal fallback.** Requests to the main model send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`). If the model declines on policy grounds, the API retries on a fallback model within the same call. If the whole chain still ends in `refusal`, the code throws `RechazoError`.
+- **Strict tools.** Tool definitions use `strict: true`, so model-generated input always matches the JSON Schema. It is validated again with Zod before execution.
+- **Injected client.** The agent loop takes a `crear(params)` function instead of the whole SDK client. Tests can then script responses and assert exactly what is sent to the API.
+- **Self-hosted loop.** These examples run the loop themselves, because the goal is to understand how agents work. For production agents, *Claude Managed Agents* (beta) can run the loop and the tool sandbox for you.
+
+## Requirements
+
+- Node.js 22+
+- An Anthropic API key to run the examples against the real API (the tests don't need one). Running the examples uses API credits.
+
+## About this repository
+
+This is a **reconstruction** of coursework I did in June–July 2026. The original code only lived on my machine and was lost when I reinstalled the operating system. Commit dates reflect when it was rebuilt, not when the courses were taken.
+
+Source comments and identifiers are in Spanish.
